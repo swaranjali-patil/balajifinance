@@ -1,0 +1,32 @@
+@import "tailwindcss";
+
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@layer base {
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    background:
+      radial-gradient(circle at top right, rgba(16, 185, 129, 0.06), transparent 45%),
+      radial-gradient(circle at bottom left, rgba(245, 158, 11, 0.05), transparent 40%),
+      #f3f6fa;
+    color: #0f243d;
+    font-variant-numeric: tabular-nums;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+.animate-fade-up {
+  animation: fadeSlideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}

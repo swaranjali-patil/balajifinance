@@ -1,0 +1,28 @@
+# Dependencies & build outputs
+node_modules/
+dist/
+functions/lib/
+functions/node_modules/
+
+# Logs & emulator artifacts
+*.log
+build-log.txt
+.firebase/
+
+# Secrets & environment files
+.env
+.env.*
+!.env.example
+*serviceAccount*.json
+*.jks
+*.keystore
+key.properties
+customer-app/android/app/google-services.json
+
+# Flutter / IDE generated artifacts
+customer-app/build/
+customer-app/.dart_tool/
+customer-app/.flutter-plugins-dependencies
+customer-app/.idea/
+customer-app/android/.gradle/
+customer-app/android/local.properties

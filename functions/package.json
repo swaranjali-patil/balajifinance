@@ -1,0 +1,21 @@
+{
+  "name": "kgnbalajifinance-functions",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Cloud Functions backend for KGN & Balaji Finance",
+  "main": "lib/index.js",
+  "engines": {
+    "node": "24"
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "node test/schedule.test.mjs && node test/otp.test.mjs && node test/staffRoles.test.mjs && node test/payment.test.mjs && node test/kyc.test.mjs && node test/notifications.test.mjs"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.0",
+    "firebase-functions": "^6.3.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3"
+  }
+}

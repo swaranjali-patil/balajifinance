@@ -1,0 +1,42 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isStaff() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'password'
+        && firestore.get(/databases/(default)/documents/admins/$(request.auth.uid)).data.active == true;
+    }
+
+    function isOwner(uid) {
+      return request.auth != null
+        && request.auth.uid == uid
+        && (request.auth.token.firebase.sign_in_provider == 'phone'
+            || request.auth.token.firebase.sign_in_provider == 'custom');
+    }
+
+    // Customer KYC documents: owner can upload images/PDFs up to 10 MB; owner and active staff can read.
+    match /kyc/{uid}/{fileName} {
+      allow read: if isOwner(uid) || isStaff();
+      allow write: if isOwner(uid)
+        && request.resource != null
+        && request.resource.size <= 10 * 1024 * 1024
+        && (request.resource.contentType.matches('image/.*')
+            || request.resource.contentType == 'application/pdf');
+    }
+
+    // Generated loan agreements & payment receipts: read by owner or active staff; written by Admin SDK / Cloud Functions only.
+    match /agreements/{uid}/{fileName} {
+      allow read: if isOwner(uid) || isStaff();
+      allow write: if false;
+    }
+
+    match /receipts/{uid}/{fileName} {
+      allow read: if isOwner(uid) || isStaff();
+      allow write: if false;
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

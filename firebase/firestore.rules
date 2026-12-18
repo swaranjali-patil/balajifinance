@@ -1,0 +1,262 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  function staff(){
+   return request.auth != null && request.auth.token.firebase.sign_in_provider == 'password'
+    && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.active == true;
+  }
+  function isSuperAdmin(){
+   let adminDoc = get(/databases/$(database)/documents/admins/$(request.auth.uid)).data;
+   return staff() && (!('role' in adminDoc) || adminDoc.role == 'super_admin');
+  }
+  function isManagerOrAdmin(){
+   let adminDoc = get(/databases/$(database)/documents/admins/$(request.auth.uid)).data;
+   return staff() && (!('role' in adminDoc) || adminDoc.role in ['super_admin', 'manager']);
+  }
+  function isOpsStaff(){
+   let adminDoc = get(/databases/$(database)/documents/admins/$(request.auth.uid)).data;
+   return staff() && (!('role' in adminDoc) || adminDoc.role in ['super_admin', 'manager', 'collector']);
+  }
+  function own(uid){
+   return request.auth != null && request.auth.uid == uid
+    && (request.auth.token.firebase.sign_in_provider == 'phone'
+     || request.auth.token.firebase.sign_in_provider == 'custom');
+  }
+
+  match /admins/{id}{
+   allow get: if request.auth != null && (request.auth.uid == id || isSuperAdmin());
+   allow list: if isSuperAdmin();
+   allow create, update: if isSuperAdmin()
+    && request.resource.data.keys().hasAll(['active'])
+    && request.resource.data.keys().hasOnly(['active','role','name','email','updated','updatedBy'])
+    && request.resource.data.active is bool
+    && (!('role' in request.resource.data)
+        || request.resource.data.role in ['super_admin','manager','collector','support']);
+  }
+
+  match /customers/{id}{
+   allow get: if own(id) || staff();
+   allow list: if staff();
+   allow create: if (own(id)
+    && request.resource.data.keys().hasAll(['name','phone','created'])
+    && request.resource.data.keys().hasOnly([
+      'name','phone','created','address','village','aadhaarMasked',
+      'pan','kycDocs','references','kycStatus','updated'
+    ])
+    && request.resource.data.phone == request.auth.token.phone_number
+    && request.resource.data.created == request.time
+    && request.resource.data.name is string
+    && request.resource.data.name.size() >= 2
+    && request.resource.data.name.size() <= 80
+    && (!('kycStatus' in request.resource.data)
+        || request.resource.data.kycStatus in ['pending','submitted'])
+   ) || (
+    isOpsStaff()
+    && request.resource.data.keys().hasAll(['name','phone','created'])
+    && request.resource.data.keys().hasOnly([
+      'name','phone','created','address','village','aadhaarMasked',
+      'pan','dob','kycDocs','references','kycStatus','kycRemarks','cibilScore',
+      'redZoneFlagged','registrationId','gender','caste','loanPurpose',
+      'accountFrozen','freezeReason','frozenAt','frozenBy','autoPayStatus',
+      'reviewedBy','reviewedAt','updated'
+    ])
+    && request.resource.data.created == request.time
+    && request.resource.data.name is string
+    && request.resource.data.name.size() >= 2
+    && request.resource.data.name.size() <= 80
+   );
+
+   allow update: if (
+    own(id)
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+      'name','address','village','aadhaarMasked','pan','kycDocs',
+      'references','kycStatus','updated'
+    ])
+    && request.resource.data.name is string
+    && request.resource.data.name.size() >= 2
+    && request.resource.data.name.size() <= 80
+    && request.resource.data.updated == request.time
+    && (!('kycStatus' in request.resource.data)
+        || request.resource.data.kycStatus in ['pending','submitted'])
+   ) || (
+    isOpsStaff()
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+      'name','address','village','aadhaarMasked','pan','dob','kycDocs',
+      'references','kycStatus','kycRemarks','cibilScore','redZoneFlagged',
+      'registrationId','gender','caste','loanPurpose',
+      'accountFrozen','freezeReason','frozenAt','frozenBy','autoPayStatus',
+      'reviewedBy','reviewedAt','updated'
+    ])
+    && (!('kycStatus' in request.resource.data)
+        || request.resource.data.kycStatus in ['pending','submitted','verified','rejected'])
+   );
+
+   match /telemetry/{docId}{
+    allow read: if own(id) || staff();
+    allow write: if own(id);
+   }
+  }
+
+  match /loans/{id}{
+   allow read: if own(resource.data.uid) || staff();
+   allow create: if isManagerOrAdmin()
+    && exists(/databases/$(database)/documents/customers/$(request.resource.data.uid))
+    && request.resource.data.keys().hasAll(['uid','principal','rows','by','created'])
+    && request.resource.data.keys().hasOnly([
+      'uid','principal','rows','by','created','frequency','status',
+      'disbursedPaise','feePaise','registrationFeePaise',
+      'interestRateAnnual','graceDays','dailyPenaltyPaise','consentText',
+      'planCode','loanPurpose','disbursedAtIso','payoutReference'
+    ])
+    && request.resource.data.principal is int && request.resource.data.principal > 0
+    && request.resource.data.rows is list && request.resource.data.rows.size() > 0 && request.resource.data.rows.size() <= 60
+    && (!('status' in request.resource.data)
+        || request.resource.data.status in ['pending_approval','approved','disbursed','active'])
+    && (!('frequency' in request.resource.data)
+        || request.resource.data.frequency in ['weekly','every_8_days','monthly'])
+    && (!('graceDays' in request.resource.data)
+        || (request.resource.data.graceDays is int && request.resource.data.graceDays >= 0 && request.resource.data.graceDays <= 14))
+    && (!('dailyPenaltyPaise' in request.resource.data)
+        || (request.resource.data.dailyPenaltyPaise is int && request.resource.data.dailyPenaltyPaise >= 0))
+    && request.resource.data.by == request.auth.uid
+    && request.resource.data.created == request.time;
+
+   allow update: if (
+    own(resource.data.uid)
+    && (!('consentAccepted' in resource.data) || resource.data.consentAccepted == false)
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['consentAccepted','consentAt'])
+    && request.resource.data.consentAccepted == true
+    && request.resource.data.consentAt == request.time
+   ) || (
+    isManagerOrAdmin()
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+      'status','approvedBy','approvedAt','disbursedAt','payoutReference','disbursedAtIso'
+    ])
+    && request.resource.data.status in ['pending_approval','approved','disbursed','active','closed']
+   );
+  }
+
+  match /events/{id}{
+   function valid(e){
+    let loan=get(/databases/$(database)/documents/loans/$(e.loan)).data;
+    let row=loan.rows[e.index];
+    return e.keys().hasAll(['loan','uid','index','kind','created','by','hours','amount'])
+     && e.keys().hasOnly(['loan','uid','index','kind','created','by','hours','amount','mode','reference','penaltyPaise'])
+     && e.uid==loan.uid && e.index is int && e.index>=0 && e.index<loan.rows.size()
+     && row.paid==false && e.amount==row.amount && e.kind in ['paid','bounce']
+     && e.hours is int && e.hours>=1 && e.hours<=168
+     && (!('mode' in e) || e.mode in ['cash','upi','autopay','cheque','gateway'])
+     && (!('penaltyPaise' in e) || (e.penaltyPaise is int && e.penaltyPaise >= 0))
+     && e.by==request.auth.uid && e.created==request.time
+     && id==e.loan+'_'+string(e.index)+'_'+e.kind
+     && !exists(/databases/$(database)/documents/events/$(e.loan+'_'+string(e.index)+'_paid'));
+   }
+   allow read: if own(resource.data.uid) || staff();
+   allow create: if isOpsStaff() && valid(request.resource.data);
+  }
+
+  match /expenses/{id}{
+   allow read: if staff();
+   allow create: if isManagerOrAdmin()
+    && request.resource.data.keys().hasAll(['title','category','amountPaise','date','by','created'])
+    && request.resource.data.keys().hasOnly(['title','category','amountPaise','date','notes','by','created'])
+    && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 120
+    && request.resource.data.amountPaise is int && request.resource.data.amountPaise > 0
+    && request.resource.data.by == request.auth.uid
+    && request.resource.data.created == request.time;
+   allow delete: if isManagerOrAdmin();
+  }
+
+  match /settings/collections{
+   allow read: if request.auth != null;
+   allow write: if isManagerOrAdmin()
+    && request.resource.data.keys().hasAll(['hours'])
+    && request.resource.data.keys().hasOnly([
+      'hours','graceDays','dailyPenaltyPaise','capitalPoolPaise',
+      'defaultFeePaise','registrationFeePaise','statutoryRatePercent'
+    ])
+    && request.resource.data.hours is int && request.resource.data.hours>=1 && request.resource.data.hours<=168
+    && (!('graceDays' in request.resource.data)
+        || (request.resource.data.graceDays is int && request.resource.data.graceDays >= 0 && request.resource.data.graceDays <= 14))
+    && (!('dailyPenaltyPaise' in request.resource.data)
+        || (request.resource.data.dailyPenaltyPaise is int && request.resource.data.dailyPenaltyPaise >= 0))
+    && (!('capitalPoolPaise' in request.resource.data)
+        || (request.resource.data.capitalPoolPaise is int && request.resource.data.capitalPoolPaise >= 0));
+  }
+
+  match /settings/riskZones{
+   allow read: if request.auth != null;
+   allow write: if isManagerOrAdmin()
+    && request.resource.data.keys().hasOnly(['areas'])
+    && request.resource.data.areas is list;
+  }
+
+  match /settings/company{
+   allow read: if request.auth != null;
+   allow write: if isManagerOrAdmin()
+    && request.resource.data.keys().hasOnly([
+      'name','phone','licenseNumber','address','consentTemplate'
+    ]);
+  }
+
+  match /settings/integrations{
+   allow read, write: if isSuperAdmin();
+  }
+
+  match /privateIntegrations/{provider}{
+   allow read: if isSuperAdmin() || (staff() && provider == 'aadhaar_kyc');
+   allow write: if isSuperAdmin();
+  }
+
+  match /tickets/{id}{
+   allow read: if own(resource.data.uid) || staff();
+   allow create: if own(request.resource.data.uid)
+    && request.resource.data.keys().hasOnly(['uid','message','created'])
+    && request.resource.data.created==request.time && request.resource.data.message is string
+    && request.resource.data.message.size()>0 && request.resource.data.message.size()<=500;
+   allow update: if staff() && !('reply' in resource.data)
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reply','answered'])
+    && request.resource.data.reply is string && request.resource.data.reply.size()>0
+    && request.resource.data.reply.size()<=500 && request.resource.data.answered==request.time;
+  }
+
+  match /reminderLogs/{id}{
+   allow read: if staff();
+   allow create: if isOpsStaff()
+    && request.resource.data.keys().hasAll(['loanId','uid','index','stage','dateKey','channel','created','by'])
+    && request.resource.data.keys().hasOnly([
+      'loanId','uid','index','stage','dateKey','channel','templateName',
+      'recipientPhone','deliveryStatus','messageId','created','by'
+    ])
+    && request.resource.data.stage in ['pre_due','overdue_penalty']
+    && request.resource.data.channel in ['wa_link','whatsapp_api','fcm']
+    && request.resource.data.by == request.auth.uid
+    && request.resource.data.created == request.time;
+  }
+
+  match /whatsappInbox/{id}{
+   allow read: if staff();
+  }
+
+  match /freezeRequests/{id}{
+   allow read: if staff();
+   allow create: if isOpsStaff()
+    && request.resource.data.keys().hasAll(['loanId','uid','index','amountPaise','status','created','by'])
+    && request.resource.data.keys().hasOnly([
+      'loanId','uid','index','amountPaise','reason','status','created','by'
+    ])
+    && request.resource.data.status in ['pending','approved','dismissed']
+    && request.resource.data.by == request.auth.uid
+    && request.resource.data.created == request.time;
+   allow update: if isManagerOrAdmin()
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','decidedAt','decidedBy'])
+    && request.resource.data.status in ['approved','dismissed']
+    && request.resource.data.decidedBy == request.auth.uid
+    && request.resource.data.decidedAt == request.time;
+  }
+
+  match /{path=**}/telemetry/{docId}{
+   allow read: if staff();
+  }
+ }
+}
