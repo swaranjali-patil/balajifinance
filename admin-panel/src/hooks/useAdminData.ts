@@ -774,30 +774,31 @@ export function useAdminData(currentRole: StaffRole = "super_admin") {
   function editCustomer(
     customerId: string,
     updates: {
-      name: string;
-      phone: string;
-      address: string;
-      village: string;
-      caste: string;
-      pan: string;
-      loanPurpose: string;
+      name?: string;
+      phone?: string;
+      address?: string;
+      village?: string;
+      caste?: string;
+      pan?: string;
+      loanPurpose?: string;
       cibilScore?: number;
+      livePhoto?: string;
     },
   ): Promise<boolean> {
     return runAction(async () => {
-      await updateDoc(doc(db, "customers", customerId), {
-        name: updates.name.trim(),
-        phone: updates.phone.trim(),
-        address: updates.address.trim(),
-        village: updates.village.trim(),
-        caste: updates.caste.trim(),
-        pan: updates.pan.trim().toUpperCase(),
-        loanPurpose: updates.loanPurpose.trim(),
-        ...(typeof updates.cibilScore === "number"
-          ? { cibilScore: updates.cibilScore }
-          : {}),
+      const payload: Record<string, unknown> = {
         updatedAt: serverTimestamp(),
-      });
+      };
+      if (updates.name !== undefined) payload.name = updates.name.trim();
+      if (updates.phone !== undefined) payload.phone = updates.phone.trim();
+      if (updates.address !== undefined) payload.address = updates.address.trim();
+      if (updates.village !== undefined) payload.village = updates.village.trim();
+      if (updates.caste !== undefined) payload.caste = updates.caste.trim();
+      if (updates.pan !== undefined) payload.pan = updates.pan.trim().toUpperCase();
+      if (updates.loanPurpose !== undefined) payload.loanPurpose = updates.loanPurpose.trim();
+      if (typeof updates.cibilScore === "number") payload.cibilScore = updates.cibilScore;
+      if (updates.livePhoto !== undefined) payload["kycDocs.livePhoto"] = updates.livePhoto;
+      await updateDoc(doc(db, "customers", customerId), payload);
     });
   }
 

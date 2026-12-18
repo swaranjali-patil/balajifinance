@@ -1,15 +1,19 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowUpRight,
+  Camera,
   CheckCircle2,
   Lock,
   MapPin,
   Pencil,
   Printer,
+  RefreshCw,
   ShieldAlert,
   Search,
   Unlock,
+  Upload,
   UserPlus,
+  X,
   XCircle,
 } from "lucide-react";
 import { Badge } from "../../components/Badge";
@@ -59,14 +63,15 @@ interface CustomersPageProps {
   onEditCustomer: (
     customerId: string,
     updates: {
-      name: string;
-      phone: string;
-      address: string;
-      village: string;
-      caste: string;
-      pan: string;
-      loanPurpose: string;
+      name?: string;
+      phone?: string;
+      address?: string;
+      village?: string;
+      caste?: string;
+      pan?: string;
+      loanPurpose?: string;
       cibilScore?: number;
+      livePhoto?: string;
     },
   ) => Promise<boolean>;
   onToggleFreeze: (
@@ -120,6 +125,101 @@ export function CustomersPage({
   const [editPan, setEditPan] = useState("");
   const [editPurpose, setEditPurpose] = useState("");
   const [editCibil, setEditCibil] = useState("");
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [cameraError, setCameraError] = useState("");
+  const [cameraFacing, setCameraFacing] = useState<"user" | "environment">("user");
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+
+  const stopCameraStream = () => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    }
+  };
+
+  const closeCamera = () => {
+    stopCameraStream();
+    setCameraOpen(false);
+    setCameraError("");
+  };
+
+  const openCamera = async (facing: "user" | "environment" = cameraFacing) => {
+    stopCameraStream();
+    setCameraError("");
+    setCameraFacing(facing);
+    setCameraOpen(true);
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCameraError(
+        tr(
+          "Camera is not supported in this browser or context (requires HTTPS or localhost).",
+          "या ब्राउझरमध्ये कॅमेरा समर्थित नाही (HTTPS किंवा localhost आवश्यक आहे).",
+        ),
+      );
+      return;
+    }
+    try {
+      let stream: MediaStream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: facing },
+          audio: false,
+        });
+      } catch {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: true,
+          audio: false,
+        });
+      }
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play().catch(() => {});
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "";
+      setCameraError(
+        tr(
+          `Unable to access camera${msg ? ` (${msg})` : ""}. Please allow camera permission or upload a photo instead.`,
+          `कॅमेरा सुरू करता आला नाही${msg ? ` (${msg})` : ""}. कृपया कॅमेरा परवानगी द्या किंवा फोटो अपलोड करा.`,
+        ),
+      );
+    }
+  };
+
+  const switchCamera = () => {
+    const nextFacing = cameraFacing === "user" ? "environment" : "user";
+    void openCamera(nextFacing);
+  };
+
+  const saveLivePhotoDataUrl = async (dataUrl: string) => {
+    if (!selectedCustomer) return;
+    const ok = await onEditCustomer(selectedCustomer.id, { livePhoto: dataUrl });
+    if (ok) {
+      closeCamera();
+    }
+  };
+
+  const captureLivePhoto = () => {
+    const video = videoRef.current;
+    if (!video || video.videoWidth === 0 || video.videoHeight === 0) return;
+    const maxDim = 1024;
+    const scale = Math.min(1, maxDim / Math.max(video.videoWidth, video.videoHeight));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(video.videoWidth * scale);
+    canvas.height = Math.round(video.videoHeight * scale);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const dataUrl = canvas.toDataURL("image/jpeg", 0.82);
+    void saveLivePhotoDataUrl(dataUrl);
+  };
+
+  useEffect(() => {
+    return () => {
+      stopCameraStream();
+    };
+  }, []);
 
   function openEditModal(customer: Customer) {
     setEditingCustomer(customer);
@@ -638,6 +738,16 @@ export function CustomersPage({
                             </div>
                           </button>
                         ))}
+                      {!selectedCustomer.kycDocs?.livePhoto ? (
+                        <button
+                          type="button"
+                          onClick={() => void openCamera("user")}
+                          className="flex h-full min-h-[104px] flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-teal-400 bg-teal-50/50 p-2 text-center text-xs font-semibold text-teal-800 transition hover:bg-teal-50"
+                        >
+                          <Camera size={18} />
+                          <span>{tr("Add Live Photo", "थेट फोटो जोडा")}</span>
+                        </button>
+                      ) : null}
                     </div>
                   </div>
                 ) : null}
@@ -933,6 +1043,102 @@ export function CustomersPage({
             </div>
           </form>
         </Modal>
+      ) : null}
+
+      {cameraOpen ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4">
+          <div className="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
+              <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
+                <Camera size={16} className="text-teal-700" />
+                {tr("Capture Live Photo", "थेट फोटो काढा")}
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={switchCamera}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                >
+                  <RefreshCw size={12} />
+                  {cameraFacing === "user"
+                    ? tr("Back Camera", "मागील कॅमेरा")
+                    : tr("Front Camera", "पुढील कॅमेरा")}
+                </button>
+                <button
+                  type="button"
+                  onClick={closeCamera}
+                  className="rounded-lg p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+                  aria-label={tr("Close", "बंद करा")}
+                >
+                  <X size={18} />
+                </button>
+              </div>
+            </div>
+            <div className="p-4">
+              {cameraError ? (
+                <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-medium text-rose-700">
+                  {cameraError}
+                </div>
+              ) : (
+                <div className="relative overflow-hidden rounded-xl bg-slate-900">
+                  <video
+                    ref={videoRef}
+                    autoPlay
+                    playsInline
+                    muted
+                    className={`aspect-[4/3] w-full object-cover ${
+                      cameraFacing === "user" ? "-scale-x-100" : ""
+                    }`}
+                  />
+                  <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                    <div className="h-44 w-36 rounded-full border-2 border-dashed border-white/80 shadow-[0_0_0_9999px_rgba(15,23,42,0.25)]" />
+                  </div>
+                </div>
+              )}
+              <div className="mt-4 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={closeCamera}
+                  className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  {tr("Cancel", "रद्द करा")}
+                </button>
+                {cameraError ? (
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-800">
+                    <Upload size={14} />
+                    {tr("Upload Photo Instead", "फोटो अपलोड करा")}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(ev) => {
+                        const file = ev.target.files?.[0];
+                        if (!file) return;
+                        const reader = new FileReader();
+                        reader.onload = () => {
+                          if (typeof reader.result === "string") {
+                            void saveLivePhotoDataUrl(reader.result);
+                          }
+                        };
+                        reader.readAsDataURL(file);
+                      }}
+                    />
+                  </label>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={captureLivePhoto}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
+                  >
+                    <Camera size={14} />
+                    {tr("Capture Photo", "फोटो काढा")}
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
       ) : null}
 
       {previewDoc ? (
