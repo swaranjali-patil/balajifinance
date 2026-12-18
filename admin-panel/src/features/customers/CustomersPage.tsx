@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Lock,
   MapPin,
+  Pencil,
   Printer,
   ShieldAlert,
   Search,
@@ -55,6 +56,19 @@ interface CustomersPageProps {
       redZoneFlagged: boolean;
     },
   ) => Promise<boolean>;
+  onEditCustomer: (
+    customerId: string,
+    updates: {
+      name: string;
+      phone: string;
+      address: string;
+      village: string;
+      caste: string;
+      pan: string;
+      loanPurpose: string;
+      cibilScore?: number;
+    },
+  ) => Promise<boolean>;
   onToggleFreeze: (
     customerId: string,
     options: {
@@ -87,6 +101,7 @@ export function CustomersPage({
   busy,
   onOpenNewCustomer,
   onReviewKyc,
+  onEditCustomer,
   onToggleFreeze,
   onInspectLoan,
 }: CustomersPageProps) {
@@ -96,6 +111,49 @@ export function CustomersPage({
   const [previewDoc, setPreviewDoc] = useState<{ label: string; url: string } | null>(
     null,
   );
+  const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editPhone, setEditPhone] = useState("");
+  const [editAddress, setEditAddress] = useState("");
+  const [editVillage, setEditVillage] = useState("");
+  const [editCaste, setEditCaste] = useState("");
+  const [editPan, setEditPan] = useState("");
+  const [editPurpose, setEditPurpose] = useState("");
+  const [editCibil, setEditCibil] = useState("");
+
+  function openEditModal(customer: Customer) {
+    setEditingCustomer(customer);
+    setEditName(customer.name || "");
+    setEditPhone(customer.phone || "");
+    setEditAddress(customer.address || "");
+    setEditVillage(customer.village || "");
+    setEditCaste(customer.caste || "");
+    setEditPan(customer.pan || "");
+    setEditPurpose(customer.loanPurpose || "");
+    setEditCibil(customer.cibilScore ? String(customer.cibilScore) : "");
+  }
+
+  async function handleSaveEdit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingCustomer) return;
+    const parsedCibil = Number(editCibil);
+    const ok = await onEditCustomer(editingCustomer.id, {
+      name: editName,
+      phone: editPhone,
+      address: editAddress,
+      village: editVillage,
+      caste: editCaste,
+      pan: editPan,
+      loanPurpose: editPurpose,
+      cibilScore:
+        editCibil.trim() && Number.isFinite(parsedCibil)
+          ? parsedCibil
+          : undefined,
+    });
+    if (ok) {
+      setEditingCustomer(null);
+    }
+  }
   const [remarksInput, setRemarksInput] = useState("");
   const [cibilInput, setCibilInput] = useState("");
   const [freezeReasonInput, setFreezeReasonInput] = useState("");
@@ -292,6 +350,14 @@ export function CustomersPage({
                             </button>
                           );
                         })()}
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(customer)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                        >
+                          <Pencil size={13} />
+                          {tr("Edit", "संपादित करा")}
+                        </button>
                         <button
                           type="button"
                           onClick={() => openCustomer(customer)}
@@ -761,6 +827,111 @@ export function CustomersPage({
               </div>
             );
           })()}
+        </Modal>
+      ) : null}
+
+      {editingCustomer ? (
+        <Modal
+          title={tr("Edit Customer Details", "ग्राहक तपशील संपादित करा")}
+          onClose={() => setEditingCustomer(null)}
+        >
+          <form onSubmit={handleSaveEdit} className="space-y-3 text-sm">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <label className="block font-semibold text-slate-700">
+                {tr("Full Name", "पूर्ण नाव")}
+                <input
+                  type="text"
+                  required
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-normal"
+                />
+              </label>
+              <label className="block font-semibold text-slate-700">
+                {tr("Phone", "मोबाईल")}
+                <input
+                  type="text"
+                  required
+                  value={editPhone}
+                  onChange={(e) => setEditPhone(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-normal"
+                />
+              </label>
+            </div>
+            <label className="block font-semibold text-slate-700">
+              {tr("Full Address", "पूर्ण पत्ता")}
+              <input
+                type="text"
+                required
+                value={editAddress}
+                onChange={(e) => setEditAddress(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-normal"
+              />
+            </label>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <label className="block font-semibold text-slate-700">
+                {tr("Village / City", "गाव / शहर")}
+                <input
+                  type="text"
+                  value={editVillage}
+                  onChange={(e) => setEditVillage(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-normal"
+                />
+              </label>
+              <label className="block font-semibold text-slate-700">
+                {tr("Caste / Category", "जात / प्रवर्ग")}
+                <input
+                  type="text"
+                  value={editCaste}
+                  onChange={(e) => setEditCaste(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-normal"
+                />
+              </label>
+              <label className="block font-semibold text-slate-700">
+                {tr("PAN Number", "पॅन क्रमांक")}
+                <input
+                  type="text"
+                  value={editPan}
+                  onChange={(e) => setEditPan(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-normal uppercase"
+                />
+              </label>
+              <label className="block font-semibold text-slate-700">
+                {tr("CIBIL Score", "सिबिल स्कोअर")}
+                <input
+                  type="number"
+                  value={editCibil}
+                  onChange={(e) => setEditCibil(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-normal"
+                />
+              </label>
+            </div>
+            <label className="block font-semibold text-slate-700">
+              {tr("Loan Purpose", "कर्जाचा उद्देश")}
+              <input
+                type="text"
+                value={editPurpose}
+                onChange={(e) => setEditPurpose(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-normal"
+              />
+            </label>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setEditingCustomer(null)}
+                className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                {tr("Cancel", "रद्द करा")}
+              </button>
+              <button
+                type="submit"
+                disabled={busy}
+                className="rounded-xl bg-teal-700 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
+              >
+                {tr("Save Changes", "बदल जतन करा")}
+              </button>
+            </div>
+          </form>
         </Modal>
       ) : null}
 

@@ -89,6 +89,7 @@ const DOC_LABELS: Record<string, { en: string; mr: string }> = {
   aadhaarBack: { en: "Aadhaar Back", mr: "आधार मागील बाजू" },
   pan: { en: "PAN Card", mr: "पॅन कार्ड" },
   selfie: { en: "Live Photo", mr: "थेट फोटो" },
+  livePhoto: { en: "Live Photo", mr: "थेट फोटो" },
 };
 
 function lookupLabel(

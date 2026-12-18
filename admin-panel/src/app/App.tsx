@@ -99,6 +99,7 @@ function AdminWorkspace({
             navigate("customer-new");
           }}
           onReviewKyc={data.reviewCustomerKyc}
+          onEditCustomer={data.editCustomer}
           onToggleFreeze={data.updateCustomerFreeze}
           onInspectLoan={openLoan}
         />

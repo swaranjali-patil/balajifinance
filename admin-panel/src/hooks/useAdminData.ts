@@ -771,6 +771,36 @@ export function useAdminData(currentRole: StaffRole = "super_admin") {
     });
   }
 
+  function editCustomer(
+    customerId: string,
+    updates: {
+      name: string;
+      phone: string;
+      address: string;
+      village: string;
+      caste: string;
+      pan: string;
+      loanPurpose: string;
+      cibilScore?: number;
+    },
+  ): Promise<boolean> {
+    return runAction(async () => {
+      await updateDoc(doc(db, "customers", customerId), {
+        name: updates.name.trim(),
+        phone: updates.phone.trim(),
+        address: updates.address.trim(),
+        village: updates.village.trim(),
+        caste: updates.caste.trim(),
+        pan: updates.pan.trim().toUpperCase(),
+        loanPurpose: updates.loanPurpose.trim(),
+        ...(typeof updates.cibilScore === "number"
+          ? { cibilScore: updates.cibilScore }
+          : {}),
+        updatedAt: serverTimestamp(),
+      });
+    });
+  }
+
   function registerWalkInCustomer(input: {
     phoneTenDigits: string;
     name: string;
@@ -1265,6 +1295,7 @@ export function useAdminData(currentRole: StaffRole = "super_admin") {
     updateLoanStatus,
     recordEvent,
     reviewCustomerKyc,
+    editCustomer,
     registerWalkInCustomer,
     updateCustomerFreeze,
     decideFreezeRequest,

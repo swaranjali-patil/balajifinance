@@ -25,6 +25,7 @@ export interface KycDocuments {
   aadhaarBack?: string;
   pan?: string;
   selfie?: string;
+  livePhoto?: string;
 }
 
 export type AutoPayStatus = "pending" | "active" | "cancelled";

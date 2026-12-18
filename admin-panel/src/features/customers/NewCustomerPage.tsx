@@ -165,6 +165,9 @@ export function NewCustomerPage({
   const [cameraOpen, setCameraOpen] = useState(false);
   const [cameraError, setCameraError] = useState("");
   const [cameraFacing, setCameraFacing] = useState<"user" | "environment">("user");
+  const [cameraTarget, setCameraTarget] = useState<
+    "aadhaarFront" | "aadhaarBack" | "pan" | "selfie"
+  >("selfie");
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
 
@@ -181,10 +184,14 @@ export function NewCustomerPage({
     setCameraError("");
   };
 
-  const openCamera = async (facing: "user" | "environment" = cameraFacing) => {
+  const openCamera = async (
+    facing: "user" | "environment" = cameraFacing,
+    target: "aadhaarFront" | "aadhaarBack" | "pan" | "selfie" = cameraTarget,
+  ) => {
     stopCameraStream();
     setCameraError("");
     setCameraFacing(facing);
+    setCameraTarget(target);
     setCameraOpen(true);
     if (!navigator.mediaDevices?.getUserMedia) {
       setCameraError(
@@ -226,7 +233,7 @@ export function NewCustomerPage({
 
   const switchCamera = () => {
     const nextFacing = cameraFacing === "user" ? "environment" : "user";
-    void openCamera(nextFacing);
+    void openCamera(nextFacing, cameraTarget);
   };
 
   const captureLivePhoto = () => {
@@ -241,7 +248,7 @@ export function NewCustomerPage({
     if (!ctx) return;
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
     const dataUrl = canvas.toDataURL("image/jpeg", 0.82);
-    setDocs((prev) => ({ ...prev, selfie: dataUrl }));
+    setDocs((prev) => ({ ...prev, [cameraTarget]: dataUrl }));
     setSubmitError("");
     closeCamera();
   };
@@ -1190,50 +1197,65 @@ export function NewCustomerPage({
                         <button
                           key={key}
                           type="button"
-                          onClick={() => void openCamera("user")}
+                          onClick={() => void openCamera("user", "selfie")}
                           className={`cursor-pointer rounded-xl border px-2.5 py-2 text-center font-semibold transition ${
-                            docs[key]
+                            docs[key] || docs.livePhoto
                               ? "border-emerald-300 bg-emerald-50 text-emerald-900"
                               : "border-slate-300 bg-white text-slate-700 hover:border-teal-600"
                           }`}
                         >
-                          {docs[key] ? `✓ ${label}` : label}
+                          {docs[key] || docs.livePhoto ? `✓ ${label}` : label}
                         </button>
                       );
                     }
                     return (
-                      <label
+                      <div
                         key={key}
-                        className={`cursor-pointer rounded-xl border px-2.5 py-2 text-center font-semibold transition ${
+                        className={`rounded-xl border px-2.5 py-2 text-center transition ${
                           docs[key]
                             ? "border-emerald-300 bg-emerald-50 text-emerald-900"
-                            : "border-slate-300 bg-white text-slate-700 hover:border-teal-600"
+                            : "border-slate-300 bg-white text-slate-700"
                         }`}
                       >
-                        {docs[key] ? `✓ ${label}` : label}
-                        <input
-                          type="file"
-                          accept="image/*"
-                          capture="environment"
-                          className="hidden"
-                          onChange={async (ev) => {
-                            const file = ev.target.files?.[0];
-                            if (!file) return;
-                            try {
-                              const dataUrl = await compressFileToDataUrl(file);
-                              setDocs((prev) => ({ ...prev, [key]: dataUrl }));
-                              setSubmitError("");
-                            } catch {
-                              setSubmitError(
-                                tr(
-                                  "Could not process this image file. Select a valid JPG/PNG photo.",
-                                  "ही प्रतिमा फाइल वाचता आली नाही. कृपया वैध JPG/PNG फोटो निवडा.",
-                                ),
-                              );
-                            }
-                          }}
-                        />
-                      </label>
+                        <div className="mb-1.5 font-semibold">
+                          {docs[key] ? `✓ ${label}` : label}
+                        </div>
+                        <div className="flex items-center justify-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => void openCamera("environment", key)}
+                            className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-700 hover:border-teal-600 hover:bg-teal-50 hover:text-teal-800"
+                          >
+                            <Camera size={12} />
+                            {tr("Camera", "कॅमेरा")}
+                          </button>
+                          <label className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-700 hover:border-teal-600 hover:bg-teal-50 hover:text-teal-800">
+                            <Upload size={12} />
+                            {tr("Upload", "अपलोड")}
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={async (ev) => {
+                                const file = ev.target.files?.[0];
+                                if (!file) return;
+                                try {
+                                  const dataUrl = await compressFileToDataUrl(file);
+                                  setDocs((prev) => ({ ...prev, [key]: dataUrl }));
+                                  setSubmitError("");
+                                } catch {
+                                  setSubmitError(
+                                    tr(
+                                      "Could not process this image file. Select a valid JPG/PNG photo.",
+                                      "ही प्रतिमा फाइल वाचता आली नाही. कृपया वैध JPG/PNG फोटो निवडा.",
+                                    ),
+                                  );
+                                }
+                              }}
+                            />
+                          </label>
+                        </div>
+                      </div>
                     );
                   },
                 )}
@@ -1246,7 +1268,9 @@ export function NewCustomerPage({
                   <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
                     <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
                       <Camera size={16} className="text-teal-700" />
-                      {tr("Capture Live Photo", "थेट फोटो काढा")}
+                      {cameraTarget === "selfie"
+                        ? tr("Capture Live Photo", "थेट फोटो काढा")
+                        : trDocLabel(cameraTarget, lang)}
                     </div>
                     <div className="flex items-center gap-1.5">
                       <button
@@ -1286,7 +1310,13 @@ export function NewCustomerPage({
                           }`}
                         />
                         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                          <div className="h-44 w-36 rounded-full border-2 border-dashed border-white/80 shadow-[0_0_0_9999px_rgba(15,23,42,0.25)]" />
+                          <div
+                            className={`border-2 border-dashed border-white/80 shadow-[0_0_0_9999px_rgba(15,23,42,0.25)] ${
+                              cameraTarget === "selfie"
+                                ? "h-44 w-36 rounded-full"
+                                : "h-44 w-72 rounded-xl"
+                            }`}
+                          />
                         </div>
                       </div>
                     )}
@@ -1311,7 +1341,7 @@ export function NewCustomerPage({
                               if (!file) return;
                               try {
                                 const dataUrl = await compressFileToDataUrl(file);
-                                setDocs((prev) => ({ ...prev, selfie: dataUrl }));
+                                setDocs((prev) => ({ ...prev, [cameraTarget]: dataUrl }));
                                 setSubmitError("");
                                 closeCamera();
                               } catch {
