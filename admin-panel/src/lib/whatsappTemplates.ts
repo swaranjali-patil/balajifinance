@@ -1,4 +1,4 @@
-export const PRE_DUE_TEMPLATE_NAME = "kgn_balaji_emi_pre_reminder";
+export const PRE_DUE_TEMPLATE_NAME = "account_verification";
 export const OVERDUE_PENALTY_TEMPLATE_NAME = "kgn_balaji_emi_overdue_penalty";
 
 export function normalizeWhatsAppDigits(phone: string): string {

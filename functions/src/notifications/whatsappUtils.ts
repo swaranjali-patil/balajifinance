@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 
 export const WHATSAPP_TEMPLATES = {
   preDue: {
-    name: process.env.WHATSAPP_TEMPLATE_PRE_DUE || "kgn_balaji_emi_pre_reminder",
+    name: process.env.WHATSAPP_TEMPLATE_PRE_DUE || "account_verification",
     category: "UTILITY",
     defaultLanguage: process.env.WHATSAPP_TEMPLATE_LANG || "mr",
   },
